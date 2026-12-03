@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="記憶撲克" />
+  <meta name="theme-color" content="#0d0f13" />
+  <meta name="description" content="2026《魔鬼的計謀3》記憶撲克多人對戰 App：支援跨手機 P2P 房號即時連線、4碼免網同步種子、雙人面對面分割與 AI 階梯逆襲賽。" />
+  <title>記憶撲克 Memory Poker｜2026《魔鬼的計謀3》多人對戰 App</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+  <style>
+    .dmp-shell {
+      --bg-felt: #13161c;
+      --surface-1: #191d25;
+      --surface-2: #222732;
+      --surface-3: #2c3340;
+      --hairline: rgba(255,255,255,0.08);
+      --hairline-strong: rgba(255,255,255,0.15);
+      --text-primary: #f6f1e7;
+      --text-secondary: #a5adba;
+      --text-muted: #6f7785;
+      --gold: #d4a853;
+      --gold-bright: #edd08d;
+      --gold-ink: #101318;
+      --crimson: #ce313b;
+      --emerald: #34a36f;
+      --card-ivory: #f8f4ec;
+      --card-ivory-shade: #ebe3d3;
+      --suit-black: #171c24;
+      --suit-red: #bf222c;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    }
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
+    html, body {
+      margin: 0; padding: 0; background: #0d0f13; color: #f6f1e7;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", sans-serif;
+      line-height: 1.45; touch-action: manipulation; -webkit-font-smoothing: antialiased;
+      user-select: none; -webkit-user-select: none;
+    }
+    input { user-select: text; -webkit-user-select: text; }
+    [data-action] { cursor: pointer; }
+    .dmp-shell {
+      max-width: 480px; margin: 0 auto;
+      padding: max(12px, env(safe-area-inset-top)) 14px max(28px, env(safe-area-inset-bottom));
+      background: radial-gradient(ellipse 95% 45% at 50% 6%, rgba(212,168,83,0.09), transparent 65%), #0d0f13;
+    }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; }
+    .brand-lockup { display: flex; align-items: center; gap: 9px; }
+    .brand-mark {
+      width: 32px; height: 32px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--hairline-strong);
+      display: flex; align-items: center; justify-content: center; font-family: Georgia, serif; font-weight: 700; font-size: 16px; color: var(--gold);
+    }
+    .brand-kicker { font-size: 10px; letter-spacing: 0.12em; color: var(--text-muted); display: block; line-height: 1.1; }
+    .brand-name { font-size: 15px; font-weight: 700; margin: 0; }
+    .topbar-actions, .row { display: flex; align-items: center; gap: 8px; }
+    .icon-btn {
+      appearance: none; -webkit-appearance: none; border: 1px solid var(--hairline); background: var(--surface-1);
+      color: var(--text-secondary); height: 34px; padding: 0 10px; border-radius: 9px; font-size: 12.5px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    }
+    .icon-btn:active { transform: scale(0.95); background: var(--surface-2); }
+    .hero-box { padding: 8px 2px 14px; }
+    .eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.14em; color: var(--gold); margin: 0 0 4px; }
+    .hero-title { font-size: 22px; font-weight: 800; line-height: 1.24; margin: 0 0 6px; letter-spacing: -0.01em; }
+    .hero-sub, .mode-desc { font-size: 12.5px; color: var(--text-secondary); margin: 0; line-height: 1.45; }
+    .panel {
+      background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 14px;
+      padding: 13px 14px; margin-bottom: 10px; box-shadow: 0 8px 22px rgba(0,0,0,0.38);
+    }
+    .avatar-btn {
+      width: 42px; height: 42px; border-radius: 11px; border: 1px solid var(--hairline-strong);
+      background: var(--surface-2); font-size: 22px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .field-label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 3px; }
+    .text-input {
+      width: 100%; background: var(--bg-felt); border: 1px solid var(--hairline); border-radius: 8px;
+      color: var(--text-primary); font-size: 16px; font-weight: 600; padding: 7px 10px; outline: none;
+    }
+    .code-input {
+      flex: 1; min-width: 0; background: var(--bg-felt); border: 1px solid var(--hairline-strong); border-radius: 10px;
+      color: var(--gold-bright); font-family: var(--font-mono); font-size: 17px; font-weight: 800;
+      letter-spacing: 0.18em; text-transform: uppercase; text-align: center; padding: 9px 10px; outline: none;
+    }
+    .mode-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
+    .mode-title { font-size: 15.5px; font-weight: 700; margin: 0 0 3px; }
+    .badge {
+      font-family: var(--font-mono); font-size: 11px; padding: 3px 7px; border-radius: 6px;
+      background: var(--surface-2); color: var(--gold-bright); white-space: nowrap; flex-shrink: 0;
+    }
+    .btn {
+      appearance: none; -webkit-appearance: none; border: none; border-radius: 10px; font-size: 14px; font-weight: 700;
+      padding: 11px 14px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-align: center;
+    }
+    .btn:active:not([disabled]) { transform: scale(0.97); }
+    .btn[disabled] { opacity: 0.42; pointer-events: none; }
+    .btn-gold { background: var(--gold); color: var(--gold-ink); box-shadow: 0 4px 12px rgba(212,168,83,0.25); }
+    .btn-sec { background: var(--surface-2); color: var(--text-primary); border: 1px solid var(--hairline-strong); }
+    .btn-ghost { background: transparent; color: var(--text-secondary); border: 1px solid var(--hairline); }
+    .btn-block { width: 100%; }
+    .btn-flex { flex: 1; }
+    .segmented { display: flex; background: var(--bg-felt); padding: 3px; border-radius: 9px; border: 1px solid var(--hairline); gap: 3px; }
+    .seg-btn {
+      flex: 1; appearance: none; -webkit-appearance: none; border: none; background: transparent;
+      color: var(--text-secondary); font-size: 12.5px; font-weight: 600; padding: 7px 6px; border-radius: 7px;
+    }
+    .seg-btn.active { background: var(--surface-3); color: var(--gold-bright); }
+    .players-strip { display: flex; gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 5px; margin-bottom: 5px; }
+    .mini-seat {
+      display: flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 8px;
+      background: var(--surface-1); border: 1px solid var(--hairline); font-size: 12px; flex-shrink: 0;
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); }
+    .dot.ready { background: var(--emerald); }
+    .mini-seat-score { font-family: var(--font-mono); font-weight: 700; color: var(--gold-bright); }
+    .hud-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .phase-title { font-size: 14.5px; font-weight: 800; color: var(--gold-bright); margin: 0; }
+    .timer-num { font-family: var(--font-mono); font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .timer-num.urgent { color: var(--crimson); }
+    .timer-track { width: 100%; height: 5px; background: var(--surface-2); border-radius: 99px; overflow: hidden; margin-bottom: 9px; }
+    .timer-fill { height: 100%; background: var(--gold); border-radius: 99px; transition: width 0.12s linear; }
+    .timer-fill.urgent { background: var(--crimson); }
+    .comm-well { background: var(--bg-felt); border: 1px solid var(--hairline); border-radius: 13px; padding: 8px 11px; margin-bottom: 9px; }
+    .comm-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; font-size: 11.5px; }
+    .comm-row { display: flex; justify-content: center; gap: 10px; }
+    .pcard { position: relative; width: 60px; height: 80px; border-radius: 9px; }
+    .pcard.face-up {
+      background: linear-gradient(165deg, var(--card-ivory) 0%, var(--card-ivory-shade) 100%);
+      box-shadow: 0 4px 10px rgba(0,0,0,0.42); display: flex; flex-direction: column; justify-content: space-between; padding: 5px 6px;
+    }
+    .pcard.face-down {
+      background: radial-gradient(circle at 50% 50%, rgba(212,168,83,0.14), transparent 68%), var(--surface-2);
+      border: 1px solid var(--hairline-strong); box-shadow: 0 4px 10px rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center;
+    }
+    .pcard.suit-red { color: var(--suit-red); }
+    .pcard.suit-black { color: var(--suit-black); }
+    .pcard-corner { display: flex; align-items: baseline; gap: 1px; line-height: 1; }
+    .pcard-rank { font-family: var(--font-mono); font-size: 15px; font-weight: 800; letter-spacing: -0.04em; }
+    .pcard-suit-sm { font-size: 11px; }
+    .pcard-center { font-size: 24px; line-height: 1; align-self: center; margin-bottom: 6px; }
+    .pcard-coord { position: absolute; bottom: 3px; right: 5px; font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; opacity: 0.5; }
+    .pcard.face-up .pcard-coord { color: #333; }
+    .pcard.face-down .pcard-coord { color: var(--text-secondary); opacity: 0.68; }
+    .back-diamond { width: 18px; height: 18px; transform: rotate(45deg); border: 1.5px solid rgba(212,168,83,0.42); }
+    .memory-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 11px; }
+    .grid-slot { position: relative; height: 82px; border-radius: 9px; }
+    @media (min-width: 390px) { .grid-slot { height: 90px; } }
+    .grid-slot .pcard { width: 100%; height: 100%; }
+    .grid-slot.tappable:active .pcard { transform: scale(0.95); }
+    .grid-slot.is-picked .pcard {
+      transform: translateY(-2px);
+      background: radial-gradient(circle at 50% 50%, rgba(212,168,83,0.3), transparent 72%), var(--surface-3);
+    }
+    .chip-marker {
+      position: absolute; top: 5px; left: 5px; width: 24px; height: 24px; border-radius: 50%;
+      background: var(--gold); color: var(--gold-ink); font-family: var(--font-mono); font-size: 12px;
+      font-weight: 800; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 6px rgba(0,0,0,0.6); z-index: 4;
+    }
+    .optimal-tag {
+      position: absolute; top: 4px; right: 4px; padding: 1px 5px; border-radius: 4px;
+      background: #101318; color: var(--gold-bright); font-size: 9.5px; font-weight: 800; z-index: 5;
+    }
+    .picked-avatars { position: absolute; bottom: 4px; left: 4px; display: flex; gap: 2px; z-index: 5; }
+    .picked-av { width: 19px; height: 19px; border-radius: 50%; background: #0d0f13; font-size: 11px; display: flex; align-items: center; justify-content: center; }
+    .result-row {
+      background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 11px;
+      padding: 9px 11px; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px;
+    }
+    .result-row.winner { background: var(--surface-2); }
+    .mini-card {
+      display: inline-block; padding: 4px 7px; border-radius: 6px; background: var(--card-ivory);
+      font-family: var(--font-mono); font-size: 13px; font-weight: 800;
+    }
+    .mini-card.red { color: var(--suit-red); }
+    .mini-card.black { color: var(--suit-black); }
+    .split-arena { display: flex; flex-direction: column; gap: 7px; }
+    .split-half { background: var(--surface-1); border: 1px solid var(--hairline); border-radius: 13px; padding: 9px 10px; }
+    .split-half.rotated { transform: rotate(180deg); -webkit-transform: rotate(180deg); }
+    .split-pad { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 7px 0; }
+    .split-cell {
+      background: var(--surface-2); border: 1px solid var(--hairline-strong); color: var(--text-primary);
+      border-radius: 7px; height: 36px; display: flex; align-items: center; justify-content: center; font-family: var(--font-mono); font-size: 12.5px; font-weight: 700;
+    }
+    .split-cell.lit { background: var(--gold); color: var(--gold-ink); }
+    .split-center {
+      background: var(--bg-felt); border: 1px solid var(--hairline); border-radius: 11px;
+      padding: 7px 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    }
+    .modal-bg { position: fixed; inset: 0; z-index: 60; background: rgba(5,6,9,0.8); display: flex; align-items: center; justify-content: center; padding: 14px; }
+    .modal-card {
+      width: 100%; max-width: 440px; max-height: 82vh; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      background: var(--surface-1); border: 1px solid var(--hairline-strong); border-radius: 16px; padding: 16px;
+    }
+    .toast {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 90;
+      background: var(--surface-3); color: var(--text-primary); border: 1px solid var(--hairline-strong);
+      padding: 8px 15px; border-radius: 99px; font-size: 12.5px; font-weight: 600; box-shadow: 0 6px 20px rgba(0,0,0,0.5); pointer-events: none; white-space: nowrap;
+    }
+  </style>
+</head>
+<body onclick="">
+  <main id="app" class="dmp-shell"></main>
+  <div id="modal-root" class="dmp-shell" style="padding:0;"></div>
+  <div id="toast-root" class="dmp-shell" style="padding:0;"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const memFallback = {};
+      const safeStore = {
+        get(k) { try { return window.localStorage.getItem(k); } catch (_) { return memFallback[k] || null; } },
+        set(k, v) { memFallback[k] = String(v); try { window.localStorage.setItem(k, String(v)); } catch (_) {} }
+      };
+
+      let myId = safeStore.get('dmp_uid');
+      if (!myId) { myId = 'u_' + Math.random().toString(36).slice(2, 10); safeStore.set('dmp_uid', myId); }
+
+      const SoundFX = {
+        ctx: null, unlocked: false, muted: safeStore.get('dmp_muted') === '1',
+        unlock() {
+          if (this.muted) return;
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            if (!this.ctx) this.ctx = new AC();
+            if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') this.ctx.resume().catch(function () {});
+            if (!this.unlocked && this.ctx) {
+              const b = this.ctx.createBuffer(1, 1, 22050), s = this.ctx.createBufferSource();
+              s.buffer = b; s.connect(this.ctx.destination); if (s.start) s.start(0);
+              this.unlocked = true;
+            }
+          } catch (_) {}
+        },
+        toggleMute() { this.muted = !this.muted; safeStore.set('dmp_muted', this.muted ? '1' : '0'); return this.muted; },
+        tone(freq, dur, type, vol, delay) {
+          if (this.muted) return;
+          try {
+            this.unlock(); if (!this.ctx) return;
+            const now = this.ctx.currentTime + (delay || 0), o = this.ctx.createOscillator(), g = this.ctx.createGain();
+            o.type = type || 'triangle'; o.frequency.setValueAtTime(freq, now);
+            g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol || 0.08, now + 0.01);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+            o.connect(g); g.connect(this.ctx.destination); o.start(now); o.stop(now + dur + 0.02);
+          } catch (_) {}
+        },
+        chip(s) { this.tone(s === 2 ? 880 : 660, 0.07, 'triangle', 0.1, 0); },
+        flip() { this.tone(330, 0.06, 'triangle', 0.06, 0); this.tone(540, 0.05, 'sine', 0.04, 0.025); },
+        deal() { for (let i = 0; i < 4; i++) this.tone(300 + i * 65, 0.05, 'triangle', 0.05, i * 0.035); },
+        tick(u) { this.tone(u ? 880 : 600, 0.05, 'sine', u ? 0.08 : 0.03, 0); },
+        lock() { this.tone(523.25, 0.09, 'triangle', 0.09, 0); this.tone(783.99, 0.14, 'triangle', 0.09, 0.06); },
+        win() { [523.25, 659.25, 783.99, 1046.5].forEach(function (n, i) { SoundFX.tone(n, 0.2, 'triangle', 0.08, i * 0.065); }); }
+      };
+      document.addEventListener('touchend', function () { SoundFX.unlock(); }, { passive: true, once: true });
+
+      const SUITS = [
+        { id: 'spades', symbol: '♠', color: 'black' },
+        { id: 'hearts', symbol: '♥', color: 'red' },
+        { id: 'diamonds', symbol: '♦', color: 'red' },
+        { id: 'clubs', symbol: '♣', color: 'black' }
+      ];
+      const GRID_COORDS = ['A1','A2','A3','A4','B1','B2','B3','B4','C1','C2','C3','C4','D1','D2','D3','D4'];
+      const AVATARS = ['😈', '🃏', '♟️', '🦅', '🎭', '🔥', '🦊', '👑'];
+
+      function rankLabel(v) { return v === 14 ? 'A' : v === 13 ? 'K' : v === 12 ? 'Q' : v === 11 ? 'J' : String(v); }
+      function randomCode() {
+        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        let s = ''; for (let i = 0; i < 4; i++) s += chars[Math.floor(Math.random() * chars.length)];
+        return s;
+      }
+
+      function makeSeededRandom(seedStr) {
+        let h = 2166136261 >>> 0;
+        for (let i = 0; i < seedStr.length; i++) { h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619); }
+        let a = h >>> 0;
+        return function () {
+          a |= 0; a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      function dealRound(seedKey) {
+        const rng = seedKey ? makeSeededRandom(seedKey) : Math.random;
+        const deck = [];
+        for (let s = 0; s < SUITS.length; s++) {
+          for (let r = 2; r <= 14; r++) {
+            deck.push({ rank: r, rankLabel: rankLabel(r), suit: SUITS[s].id, suitSymbol: SUITS[s].symbol, color: SUITS[s].color });
+          }
+        }
+        for (let i = deck.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1)), tmp = deck[i]; deck[i] = deck[j]; deck[j] = tmp;
+        }
+        return {
+          grid: deck.slice(0, 16).map(function (c, idx) { return Object.assign({}, c, { index: idx, coord: GRID_COORDS[idx] }); }),
+          community: deck.slice(16, 19)
+        };
+      }
+
+      function evaluate5Cards(cards) {
+        const sorted = cards.slice().sort(function (a, b) { return b.rank - a.rank; });
+        const ranks = sorted.map(function (c) { return c.rank; });
+        const suits = sorted.map(function (c) { return c.suit; });
+        const isFlush = suits.every(function (s) { return s === suits[0]; });
+        let isStraight = false, straightHigh = 0;
+        const uniq = Array.from(new Set(ranks));
+        if (uniq.length === 5) {
+          if (ranks[0] - ranks[4] === 4) { isStraight = true; straightHigh = ranks[0]; }
+          else if (ranks[0] === 14 && ranks[1] === 5 && ranks[2] === 4 && ranks[3] === 3 && ranks[4] === 2) { isStraight = true; straightHigh = 5; }
+        }
+        const counts = {};
+        ranks.forEach(function (r) { counts[r] = (counts[r] || 0) + 1; });
+        const groups = Object.keys(counts)
+          .map(function (rk) { return { rank: Number(rk), count: counts[rk] }; })
+          .sort(function (a, b) { return b.count !== a.count ? b.count - a.count : b.rank - a.rank; });
+
+        if (isFlush && isStraight) return { category: straightHigh === 14 ? 9 : 8, tiebreakers: [straightHigh], detailName: straightHigh === 14 ? '皇家同花順' : rankLabel(straightHigh) + ' 高同花順' };
+        if (groups[0].count === 4) return { category: 7, tiebreakers: [groups[0].rank, groups[1].rank], detailName: '四條 ' + rankLabel(groups[0].rank) };
+        if (groups[0].count === 3 && groups[1].count === 2) return { category: 6, tiebreakers: [groups[0].rank, groups[1].rank], detailName: '葫蘆（' + rankLabel(groups[0].rank) + ' 滿 ' + rankLabel(groups[1].rank) + '）' };
+        if (isFlush) return { category: 5, tiebreakers: ranks.slice(), detailName: rankLabel(ranks[0]) + ' 高同花' };
+        if (isStraight) return { category: 4, tiebreakers: [straightHigh], detailName: straightHigh === 5 ? '5 高順子 (A-2-3-4-5)' : rankLabel(straightHigh) + ' 高順子' };
+        if (groups[0].count === 3) return { category: 3, tiebreakers: [groups[0].rank, groups[1].rank, groups[2].rank], detailName: '三條 ' + rankLabel(groups[0].rank) };
+        if (groups[0].count === 2 && groups[1].count === 2) return { category: 2, tiebreakers: [groups[0].rank, groups[1].rank, groups[2].rank], detailName: '兩對 ' + rankLabel(groups[0].rank) + '・' + rankLabel(groups[1].rank) };
+        if (groups[0].count === 2) return { category: 1, tiebreakers: [groups[0].rank, groups[1].rank, groups[2].rank, groups[3].rank], detailName: '一對 ' + rankLabel(groups[0].rank) };
+        return { category: 0, tiebreakers: ranks.slice(), detailName: rankLabel(ranks[0]) + ' 高牌' };
+      }
+
+      function compareHands(a, b) {
+        if (a.category !== b.category) return a.category - b.category;
+        for (let i = 0; i < Math.max(a.tiebreakers.length, b.tiebreakers.length); i++) {
+          const d = (a.tiebreakers[i] || 0) - (b.tiebreakers[i] || 0);
+          if (d !== 0) return d;
+        }
+        return 0;
+      }
+
+      function analyzeBoard(grid16, comm3) {
+        const combos = [];
+        for (let i = 0; i < 16; i++) {
+          for (let j = i + 1; j < 16; j++) {
+            combos.push({ picks: [i, j], coords: [GRID_COORDS[i], GRID_COORDS[j]], cards: [grid16[i], grid16[j]], evaluation: evaluate5Cards([grid16[i], grid16[j], comm3[0], comm3[1], comm3[2]]) });
+          }
+        }
+        combos.sort(function (a, b) { return compareHands(b.evaluation, a.evaluation); });
+        let rk = 1;
+        for (let k = 0; k < combos.length; k++) {
+          if (k > 0 && compareHands(combos[k - 1].evaluation, combos[k].evaluation) !== 0) rk = k + 1;
+          combos[k].comboRank = rk;
+        }
+        return {
+          best: combos[0],
+          getRank(i1, i2) {
+            const lo = Math.min(i1, i2), hi = Math.max(i1, i2);
+            const f = combos.find(function (c) { return c.picks[0] === lo && c.picks[1] === hi; });
+            return f ? f.comboRank : 120;
+          }
+        };
+      }
+
+      function communityHint(comm) {
+        if (!comm || comm.length !== 3 || comm[0].hidden) return '';
+        const r = comm.map(function (c) { return c.rank; }).sort(function (a, b) { return b - a; });
+        if (r[0] === r[1] && r[1] === r[2]) return '公牌三條 ' + rankLabel(r[0]) + '！找對子湊葫蘆';
+        if (r[0] === r[1] || r[1] === r[2]) return '公牌一對 ' + rankLabel(r[0] === r[1] ? r[0] : r[1]) + '・追三條/葫蘆';
+        if (comm[0].suit === comm[1].suit && comm[1].suit === comm[2].suit) return '公牌3張' + comm[0].suitSymbol + '・補2張同花色成同花';
+        return '回想暗牌對子或與公牌配對的大牌';
+      }
+
+      function chooseAIPick(grid16, comm3, diff) {
+        const cap = { novice: 5, skilled: 10, devil: 15 }[diff] || 10;
+        const freq = {}; grid16.forEach(function (c) { freq[c.rank] = (freq[c.rank] || 0) + 1; });
+        const mem = grid16.map(function (c, i) { return { i: i, p: c.rank + (freq[c.rank] >= 2 ? 12 : 0) + Math.random() * 4 }; })
+          .sort(function (a, b) { return b.p - a.p; }).slice(0, cap).map(function (x) { return x.i; });
+        let best = [mem[0], mem[1]], bestEv = null;
+        for (let i = 0; i < mem.length; i++) {
+          for (let j = i + 1; j < mem.length; j++) {
+            const ev = evaluate5Cards([grid16[mem[i]], grid16[mem[j]], comm3[0], comm3[1], comm3[2]]);
+            if (!bestEv || compareHands(ev, bestEv) > 0) { bestEv = ev; best = [mem[i], mem[j]]; }
+          }
+        }
+        return best;
+      }
+
+      // WebRTC P2P Live Room Engine (Zero-backend cross-iPhone sync on GitHub Pages)
+      const PEER_PREFIX = 'dmp2026-room-';
+      let peerInstance = null, guestConn = null;
+      const hostConns = new Map();
+
+      const state = {
+        screen: 'HOME',
+        profile: { name: safeStore.get('dmp_name') || '參賽者', avatar: safeStore.get('dmp_avatar') || '😈' },
+        joinInput: '', seedInput: randomCode(), modal: null,
+        p2p: {
+          isHost: false, code: '', phase: 'LOBBY', roundNumber: 0, memorizeSeconds: 20, pickSeconds: 45, targetWins: 3,
+          players: [], secretGrid: [], secretCommunity: [], grid: [], community: [], phaseEndsAt: 0, timerId: null, lastShowdown: null
+        },
+        game: {
+          mode: 'seed_sync', format: 'race', seedCode: '', memorizeSeconds: 20, pickSeconds: 45, targetWins: 3,
+          aiDifficulty: 'skilled', blindShield: true, roundNumber: 0, phase: 'SETUP', turnIdx: 0,
+          players: [], ladderState: null, grid: [], community: [], phaseEndsAt: 0, timerId: null, lastShowdown: null
+        }
+      };
+
+      const appEl = document.getElementById('app');
+      const modalRoot = document.getElementById('modal-root');
+      const toastRoot = document.getElementById('toast-root');
+      function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        clearTimeout(toastTimer);
+        toastRoot.innerHTML = '<div class="toast">' + esc(msg) + '</div>';
+        toastTimer = setTimeout(function () { toastRoot.innerHTML = ''; }, 2500);
+      }
+
+      function cleanupP2P() {
+        clearTimeout(state.p2p.timerId);
+        hostConns.clear();
+        if (guestConn) { try { guestConn.close(); } catch (_) {} guestConn = null; }
+        if (peerInstance) { try { peerInstance.destroy(); } catch (_) {} peerInstance = null; }
+      }
+
+      function createP2PRoom() {
+        if (!window.Peer) {
+          showToast('目前環境限制 P2P，已切換為免網路 4 碼同步房！');
+          openSetup('seed_sync');
+          return;
+        }
+        cleanupP2P();
+        const code = randomCode();
+        showToast('正在建立房間 ' + code + '…');
+        const peer = new window.Peer(PEER_PREFIX + code);
+        peerInstance = peer;
+        peer.on('open', function () {
+          const P = state.p2p;
+          P.isHost = true; P.code = code; P.phase = 'LOBBY'; P.roundNumber = 0;
+          P.players = [{ id: myId, name: state.profile.name, avatar: state.profile.avatar, isBot: false, score: 0, ready: false, picks: [], locked: false }];
+          state.screen = 'P2P_LOBBY'; render();
+        });
+        peer.on('connection', function (conn) {
+          conn.on('data', function (msg) { handleHostMessage(conn, msg); });
+          conn.on('close', function () { for (const [pid, c] of hostConns.entries()) if (c === conn) hostConns.delete(pid); });
+        });
+        peer.on('error', function () { showToast('連線忙碌，請重試或使用「4碼同步種子」模式'); });
+      }
+
+      function joinP2PRoom(code) {
+        if (!window.Peer) { state.seedInput = code; openSetup('seed_sync'); return; }
+        cleanupP2P();
+        showToast('正在連入房間 ' + code + '…');
+        const peer = new window.Peer();
+        peerInstance = peer;
+        peer.on('open', function () {
+          const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+          guestConn = conn;
+          conn.on('open', function () { conn.send({ type: 'JOIN', id: myId, name: state.profile.name, avatar: state.profile.avatar }); });
+          conn.on('data', function (msg) {
+            if (msg.type === 'STATE') {
+              const prev = state.p2p.phase;
+              Object.assign(state.p2p, msg.payload, { isHost: false });
+              state.p2p.phaseEndsAt = Date.now() + (msg.payload.remainMs || 0);
+              state.screen = state.p2p.phase === 'LOBBY' ? 'P2P_LOBBY' : 'P2P_TABLE';
+              if (prev !== state.p2p.phase) {
+                if (state.p2p.phase === 'MEMORIZE') SoundFX.deal();
+                else if (state.p2p.phase === 'PICK') SoundFX.flip();
+                else if (state.p2p.phase === 'SHOWDOWN' || state.p2p.phase === 'FINISHED') SoundFX.win();
+              }
+              render();
+            } else if (msg.type === 'ERR') showToast(msg.message);
+          });
+          conn.on('error', function () { showToast('無法連入房號 ' + code); });
+        });
+        peer.on('error', function () { showToast('找不到房號 ' + code); });
+      }
+
+      function broadcastP2P() {
+        const P = state.p2p;
+        if (!P.isHost) return;
+        const makePayload = function (viewerId) {
+          const visGrid = (P.phase === 'MEMORIZE' || P.phase === 'SHOWDOWN' || P.phase === 'FINISHED')
+            ? P.secretGrid : P.secretGrid.map(function (c) { return { index: c.index, coord: c.coord, hidden: true }; });
+          const visComm = (P.phase === 'PICK' || P.phase === 'SHOWDOWN' || P.phase === 'FINISHED')
+            ? P.secretCommunity : [{ hidden: true }, { hidden: true }, { hidden: true }];
+          return {
+            code: P.code, phase: P.phase, roundNumber: P.roundNumber, memorizeSeconds: P.memorizeSeconds,
+            pickSeconds: P.pickSeconds, targetWins: P.targetWins, remainMs: Math.max(0, P.phaseEndsAt - Date.now()),
+            grid: visGrid, community: visComm,
+            lastShowdown: (P.phase === 'SHOWDOWN' || P.phase === 'FINISHED') ? P.lastShowdown : null,
+            players: P.players.map(function (p) {
+              return {
+                id: p.id, name: p.name, avatar: p.avatar, isBot: p.isBot, score: p.score, ready: p.ready, locked: p.locked,
+                picks: (P.phase === 'SHOWDOWN' || P.phase === 'FINISHED' || p.id === viewerId) ? p.picks : []
+              };
+            })
+          };
+        };
+        const selfData = makePayload(myId);
+        P.grid = selfData.grid; P.community = selfData.community;
+        state.screen = P.phase === 'LOBBY' ? 'P2P_LOBBY' : 'P2P_TABLE';
+        render();
+        for (const [pid, conn] of hostConns.entries()) if (conn && conn.open) conn.send({ type: 'STATE', payload: makePayload(pid) });
+      }
+
+      function handleHostMessage(conn, msg) {
+        const P = state.p2p;
+        if (!msg || !msg.id) return;
+        if (msg.type === 'JOIN') {
+          if (!P.players.find(function (p) { return p.id === msg.id; })) {
+            if (P.phase !== 'LOBBY') { conn.send({ type: 'ERR', message: '對局進行中，請稍候' }); return; }
+            if (P.players.length >= 8) { conn.send({ type: 'ERR', message: '房間已滿' }); return; }
+            P.players.push({ id: msg.id, name: String(msg.name || '玩家').slice(0, 12), avatar: msg.avatar || '🃏', isBot: false, score: 0, ready: false, picks: [], locked: false });
+          }
+          hostConns.set(msg.id, conn); broadcastP2P(); return;
+        }
+        const pl = P.players.find(function (p) { return p.id === msg.id; });
+        if (!pl) return;
+        if (msg.type === 'READY' && P.phase === 'MEMORIZE') {
+          pl.ready = true;
+          if (P.players.every(function (x) { return x.isBot || x.ready; })) hostEnterPick(); else broadcastP2P();
+        } else if (msg.type === 'PICK' && P.phase === 'PICK' && !pl.locked) {
+          pl.picks = (msg.picks || []).slice(0, 2);
+          if (msg.lock && pl.picks.length === 2) pl.locked = true;
+          if (P.players.every(function (x) { return x.locked; })) hostFinalizeShowdown(); else broadcastP2P();
+        }
+      }
+
+      function hostStartRound() {
+        const P = state.p2p;
+        clearTimeout(P.timerId); P.roundNumber += 1;
+        const dealt = dealRound(null);
+        P.secretGrid = dealt.grid; P.secretCommunity = dealt.community; P.lastShowdown = null;
+        P.players.forEach(function (p) { p.ready = p.isBot; p.picks = []; p.locked = false; });
+        P.phase = 'MEMORIZE'; P.phaseEndsAt = Date.now() + P.memorizeSeconds * 1000;
+        SoundFX.deal(); broadcastP2P();
+        P.timerId = setTimeout(hostEnterPick, P.memorizeSeconds * 1000);
+      }
+
+      function hostEnterPick() {
+        const P = state.p2p;
+        if (P.phase !== 'MEMORIZE') return;
+        clearTimeout(P.timerId); P.phase = 'PICK'; P.phaseEndsAt = Date.now() + P.pickSeconds * 1000;
+        P.players.forEach(function (p) { if (p.isBot) { p.picks = chooseAIPick(P.secretGrid, P.secretCommunity, 'skilled'); p.locked = true; } });
+        SoundFX.flip(); broadcastP2P();
+        P.timerId = setTimeout(hostFinalizeShowdown, P.pickSeconds * 1000);
+      }
+
+      function hostFinalizeShowdown() {
+        const P = state.p2p;
+        if (P.phase !== 'PICK') return;
+        clearTimeout(P.timerId);
+        const board = analyzeBoard(P.secretGrid, P.secretCommunity);
+        const results = P.players.map(function (p) {
+          while (p.picks.length < 2) { for (let k = 0; k < 16; k++) if (p.picks.indexOf(k) === -1) { p.picks.push(k); break; } }
+          p.locked = true;
+          const c1 = P.secretGrid[p.picks[0]], c2 = P.secretGrid[p.picks[1]];
+          return {
+            playerId: p.id, name: p.name, avatar: p.avatar, picks: p.picks.slice(), coords: [c1.coord, c2.coord], cards: [c1, c2],
+            evaluation: evaluate5Cards([c1, c2, P.secretCommunity[0], P.secretCommunity[1], P.secretCommunity[2]]),
+            comboRank: board.getRank(p.picks[0], p.picks[1])
+          };
+        }).sort(function (a, b) { return compareHands(b.evaluation, a.evaluation); });
+
+        const top = results[0], tied = results.filter(function (x) { return compareHands(x.evaluation, top.evaluation) === 0; });
+        let winnerIds = [], headline = '', subline = '', finished = false;
+        if (tied.length > 1) {
+          winnerIds = tied.map(function (t) { return t.playerId; });
+          headline = '完全平手（' + top.evaluation.detailName + '）！'; subline = '不比花色・本局不計分，重新發牌對決';
+        } else {
+          winnerIds = [top.playerId];
+          const wp = P.players.find(function (p) { return p.id === top.playerId; });
+          if (wp) wp.score += 1;
+          headline = top.avatar + ' ' + top.name + ' 贏得本局！';
+          subline = '組出【' + top.evaluation.detailName + '】（全場 #' + top.comboRank + '/120）';
+          if (wp && wp.score >= P.targetWins) { finished = true; headline = '🏆 ' + wp.avatar + ' ' + wp.name + ' 達成 ' + wp.score + ' 勝奪冠！'; }
+        }
+        P.lastShowdown = { winnerIds: winnerIds, headline: headline, subline: subline, results: results, optimal: board.best };
+        P.phase = finished ? 'FINISHED' : 'SHOWDOWN';
+        SoundFX.win(); broadcastP2P();
+      }
+
+      let lastTickSec = -1;
+      setInterval(function () {
+        let phase = null, endsAt = 0, total = 20;
+        if (state.screen === 'P2P_TABLE') {
+          phase = state.p2p.phase; endsAt = state.p2p.phaseEndsAt;
+          total = phase === 'MEMORIZE' ? state.p2p.memorizeSeconds : state.p2p.pickSeconds;
+        } else if (state.screen === 'TABLE' || state.screen === 'SPLIT') {
+          phase = state.game.phase; endsAt = state.game.phaseEndsAt;
+          total = phase === 'MEMORIZE' ? state.game.memorizeSeconds : state.game.pickSeconds;
+        }
+        if (phase !== 'MEMORIZE' && phase !== 'PICK') { lastTickSec = -1; return; }
+        const remMs = Math.max(0, endsAt - Date.now()), remSec = Math.ceil(remMs / 1000);
+        const pct = Math.max(0, Math.min(100, (remMs / (total * 1000)) * 100));
+        document.querySelectorAll('[data-timer-num]').forEach(function (el) { el.textContent = remSec + 's'; el.classList.toggle('urgent', remSec <= 5); });
+        document.querySelectorAll('[data-timer-bar]').forEach(function (el) { el.style.width = pct + '%'; el.classList.toggle('urgent', remSec <= 5); });
+        if (remSec !== lastTickSec && remSec > 0) { lastTickSec = remSec; if (remSec <= 5) SoundFX.tick(true); }
+      }, 100);
+
+      function openSetup(mode) {
+        clearTimeout(state.game.timerId);
+        const G = state.game;
+        G.mode = mode; G.roundNumber = 0; G.lastShowdown = null;
+        if (mode === 'seed_sync') {
+          G.format = 'race'; G.seedCode = (state.seedInput || randomCode()).toUpperCase();
+          G.players = [{ id: 'me', name: state.profile.name, avatar: state.profile.avatar, isBot: false, score: 0, opponentScore: 0, picks: [], locked: false }];
+          state.screen = 'SEED_LOBBY';
+        } else if (mode === 'split_1v1') {
+          G.format = 'race'; G.blindShield = true;
+          G.players = [
+            { id: 'p1', name: state.profile.name || '下方玩家', avatar: state.profile.avatar, isBot: false, score: 0, picks: [], locked: false },
+            { id: 'p2', name: '對面玩家', avatar: '🔥', isBot: false, score: 0, picks: [], locked: false }
+          ];
+          state.screen = 'SETUP';
+        } else if (mode === 'pass_play') {
+          G.format = 'race';
+          G.players = [
+            { id: 'p1', name: state.profile.name, avatar: state.profile.avatar, isBot: false, score: 0, picks: [], locked: false },
+            { id: 'p2', name: '玩家 2', avatar: '🦊', isBot: false, score: 0, picks: [], locked: false },
+            { id: 'p3', name: '玩家 3', avatar: '👑', isBot: false, score: 0, picks: [], locked: false }
+          ];
+          state.screen = 'SETUP';
+        } else if (mode === 'ai_ladder') {
+          G.format = 'ladder';
+          G.players = [
+            { id: 'b1', name: '張東民 AI', avatar: '🦅', isBot: true, difficulty: 'devil', score: 0, ladderRank: 1, picks: [], locked: false },
+            { id: 'b2', name: '河錫辰 AI', avatar: '♟️', isBot: true, difficulty: 'devil', score: 0, ladderRank: 2, picks: [], locked: false },
+            { id: 'b3', name: '洪榛浩 AI', avatar: '2️⃣', isBot: true, difficulty: 'skilled', score: 0, ladderRank: 3, picks: [], locked: false },
+            { id: 'b4', name: '軌道 AI', avatar: '🔭', isBot: true, difficulty: 'skilled', score: 0, ladderRank: 4, picks: [], locked: false },
+            { id: 'b5', name: '朴京林 AI', avatar: '🎭', isBot: true, difficulty: 'novice', score: 0, ladderRank: 5, picks: [], locked: false },
+            { id: 'me', name: state.profile.name, avatar: state.profile.avatar, isBot: false, score: 0, ladderRank: 6, picks: [], locked: false }
+          ];
+          state.screen = 'SETUP';
+        } else if (mode === 'ai_duel') {
+          G.format = 'race';
+          G.players = [
+            { id: 'me', name: state.profile.name, avatar: state.profile.avatar, isBot: false, score: 0, picks: [], locked: false },
+            { id: 'bot', name: '金東載 AI', avatar: '🃏', isBot: true, difficulty: 'skilled', score: 0, picks: [], locked: false }
+          ];
+          state.screen = 'SETUP';
+        }
+        render();
+      }
+
+      function startLocalMatch() {
+        const G = state.game;
+        G.roundNumber = 0;
+        G.players.forEach(function (p, i) { p.score = 0; p.opponentScore = 0; p.ladderRank = i + 1; });
+        G.ladderState = G.format === 'ladder' ? { challengerId: G.players[G.players.length - 1].id, defenderId: G.players[G.players.length - 2].id } : null;
+        state.screen = G.mode === 'split_1v1' ? 'SPLIT' : 'TABLE';
+        startLocalRound();
+      }
+
+      function startLocalRound() {
+        const G = state.game;
+        clearTimeout(G.timerId); G.roundNumber += 1;
+        const dealt = dealRound(G.mode === 'seed_sync' ? ('DMP2026_' + G.seedCode + '_R' + G.roundNumber) : null);
+        G.grid = dealt.grid; G.community = dealt.community; G.lastShowdown = null;
+        G.players.forEach(function (p) { p.picks = []; p.locked = false; });
+        G.phase = 'MEMORIZE'; G.phaseEndsAt = Date.now() + G.memorizeSeconds * 1000;
+        SoundFX.deal(); render();
+        G.timerId = setTimeout(enterLocalPick, G.memorizeSeconds * 1000);
+      }
+
+      function enterLocalPick() {
+        const G = state.game;
+        clearTimeout(G.timerId); SoundFX.flip();
+        const duelIds = G.format === 'ladder' && G.ladderState ? [G.ladderState.challengerId, G.ladderState.defenderId] : G.players.map(function (p) { return p.id; });
+        G.players.forEach(function (p) {
+          if (p.isBot && duelIds.indexOf(p.id) !== -1) { p.picks = chooseAIPick(G.grid, G.community, p.difficulty || G.aiDifficulty); p.locked = true; }
+        });
+        if (G.mode === 'pass_play') { G.turnIdx = 0; G.phase = 'PRIVACY'; render(); return; }
+        G.phase = 'PICK'; G.phaseEndsAt = Date.now() + G.pickSeconds * 1000; render();
+        G.timerId = setTimeout(finalizeLocalShowdown, G.pickSeconds * 1000);
+      }
+
+      function finalizeLocalShowdown() {
+        const G = state.game;
+        clearTimeout(G.timerId);
+        const board = analyzeBoard(G.grid, G.community);
+        const duelIds = G.format === 'ladder' && G.ladderState ? [G.ladderState.challengerId, G.ladderState.defenderId] : G.players.map(function (p) { return p.id; });
+        const results = [];
+        G.players.forEach(function (p) {
+          if (G.format === 'ladder' && duelIds.indexOf(p.id) === -1) return;
+          while (p.picks.length < 2) { for (let k = 0; k < 16; k++) if (p.picks.indexOf(k) === -1) { p.picks.push(k); break; } }
+          p.locked = true;
+          const c1 = G.grid[p.picks[0]], c2 = G.grid[p.picks[1]];
+          results.push({
+            playerId: p.id, name: p.name, avatar: p.avatar, picks: p.picks.slice(), coords: [c1.coord, c2.coord], cards: [c1, c2],
+            evaluation: evaluate5Cards([c1, c2, G.community[0], G.community[1], G.community[2]]),
+            comboRank: board.getRank(p.picks[0], p.picks[1])
+          });
+        });
+        results.sort(function (a, b) { return compareHands(b.evaluation, a.evaluation); });
+        let winnerIds = [], headline = '', subline = '', finished = false;
+        if (G.mode === 'seed_sync') {
+          const r = results[0]; winnerIds = [r.playerId];
+          headline = '你的牌型：【' + r.evaluation.detailName + '】';
+          subline = '全場 120 組排第 #' + r.comboRank + ' 強！與朋友同時亮出手機比大小';
+        } else {
+          const top = results[0], tied = results.filter(function (x) { return compareHands(x.evaluation, top.evaluation) === 0; });
+          if (tied.length > 1) {
+            winnerIds = tied.map(function (t) { return t.playerId; });
+            headline = '完全平手（' + top.evaluation.detailName + '）！'; subline = '不比花色・本局不計分，請發下一局重戰';
+          } else {
+            winnerIds = [top.playerId];
+            const wp = G.players.find(function (p) { return p.id === top.playerId; });
+            if (G.format === 'race') {
+              if (wp) wp.score += 1;
+              headline = top.avatar + ' ' + top.name + ' 贏得本局！';
+              subline = '組出【' + top.evaluation.detailName + '】（全場 #' + top.comboRank + '/120）';
+              if (wp && wp.score >= G.targetWins) { finished = true; headline = '🏆 ' + wp.avatar + ' ' + wp.name + ' 率先達成 ' + wp.score + ' 勝奪冠！'; }
+            } else if (G.format === 'ladder' && G.ladderState) {
+              const ch = G.players.find(function (p) { return p.id === G.ladderState.challengerId; });
+              const df = G.players.find(function (p) { return p.id === G.ladderState.defenderId; });
+              if (top.playerId === ch.id) {
+                const nr = df.ladderRank; df.ladderRank = ch.ladderRank; ch.ladderRank = nr;
+                if (ch.ladderRank === 1) { finished = true; headline = '🔥 傳奇逆襲！連過五關登頂第 #1 名！'; }
+                else {
+                  const nextDf = G.players.find(function (p) { return p.ladderRank === ch.ladderRank - 1; });
+                  G.ladderState.defenderId = nextDf.id;
+                  headline = '⚡ 踢館成功！晉升第 #' + ch.ladderRank + ' 名！';
+                  subline = '下一戰挑戰 #' + nextDf.ladderRank + ' ' + nextDf.avatar + ' ' + nextDf.name;
+                }
+              } else { finished = true; headline = '💀 挑戰止步！停留在第 #' + ch.ladderRank + ' 名'; }
+              G.players.sort(function (a, b) { return a.ladderRank - b.ladderRank; });
+            }
+          }
+        }
+        G.lastShowdown = { winnerIds: winnerIds, headline: headline, subline: subline, results: results, optimal: board.best };
+        G.phase = finished ? 'FINISHED' : 'SHOWDOWN';
+        SoundFX.win(); render();
+      }
+
+      function renderCard(c, coord) {
+        if (!c || c.hidden) return '<div class="pcard face-down"><div class="back-diamond"></div>' + (coord ? '<span class="pcard-coord">' + esc(coord) + '</span>' : '') + '</div>';
+        return '<div class="pcard face-up ' + (c.color === 'red' ? 'suit-red' : 'suit-black') + '"><div class="pcard-corner"><span class="pcard-rank">' + esc(c.rankLabel) + '</span><span class="pcard-suit-sm">' + esc(c.suitSymbol) + '</span></div><div class="pcard-center">' + esc(c.suitSymbol) + '</div>' + (coord ? '<span class="pcard-coord">' + esc(coord) + '</span>' : '') + '</div>';
+      }
+
+      function renderTopbar(showBack, backAct) {
+        return '<header class="topbar"><div class="brand-lockup">' +
+          (showBack ? '<button class="icon-btn" data-action="' + (backAct || 'go-home') + '">← 返回</button>' : '<div class="brand-mark">D</div><div><span class="brand-kicker">DEVIL\'S PLAN 2026</span><p class="brand-name">記憶撲克 Memory Poker</p></div>') +
+          '</div><div class="topbar-actions"><button class="icon-btn" data-action="open-rules">牌型規則</button><button class="icon-btn" data-action="toggle-mute">' + (SoundFX.muted ? '🔇' : '🔊') + '</button></div></header>';
+      }
+
+      function renderSharedBoard(cfg) {
+        const isShowdown = cfg.phase === 'SHOWDOWN' || cfg.phase === 'FINISHED';
+        const myPicks = cfg.me ? (cfg.me.picks || []) : [], myLocked = cfg.me ? Boolean(cfg.me.locked) : false;
+        const pickersMap = {}, optSet = {};
+        if (isShowdown && cfg.lastShowdown) {
+          cfg.lastShowdown.results.forEach(function (r) { r.picks.forEach(function (i) { (pickersMap[i] = pickersMap[i] || []).push(r.avatar); }); });
+          if (cfg.lastShowdown.optimal) cfg.lastShowdown.optimal.picks.forEach(function (i) { optSet[i] = true; });
+        }
+        let pTitle = '記憶階段：記住 16 張牌位置';
+        if (cfg.phase === 'PICK') pTitle = myLocked ? '已鎖定暗牌・等待對手…' : '憑記憶點選 2 張暗牌（' + myPicks.length + '/2）';
+        else if (isShowdown) pTitle = '開牌對決結果';
+
+        return renderTopbar(true, cfg.backAct) +
+          '<div class="players-strip">' + cfg.stripHtml + '</div>' +
+          '<div class="hud-bar"><h1 class="phase-title">' + esc(pTitle) + ' <span style="color:var(--text-muted);font-size:12px;">R' + cfg.roundNumber + '</span></h1>' + (!isShowdown ? '<div class="timer-num" data-timer-num>--s</div>' : '') + '</div>' +
+          (!isShowdown ? '<div class="timer-track"><div class="timer-fill" data-timer-bar style="width:100%;"></div></div>' : '') +
+          '<section class="comm-well"><div class="comm-top"><span style="font-weight:700;color:var(--text-secondary);">公共牌 COMMUNITY (3張)</span><span style="color:var(--gold-bright);">' + (cfg.phase === 'MEMORIZE' ? '蓋牌後揭曉' : esc(communityHint(cfg.community))) + '</span></div><div class="comm-row">' + cfg.community.map(function (c) { return renderCard(c, ''); }).join('') + '</div></section>' +
+          (isShowdown && cfg.lastShowdown
+            ? '<section class="panel" style="padding:11px 12px;border-color:var(--hairline-strong);"><div style="font-size:15.5px;font-weight:800;color:var(--gold-bright);margin-bottom:2px;">' + esc(cfg.lastShowdown.headline) + '</div><div style="font-size:12px;color:var(--text-secondary);">' + esc(cfg.lastShowdown.subline) + '</div></section>' +
+              cfg.lastShowdown.results.map(function (r) {
+                const win = cfg.lastShowdown.winnerIds.indexOf(r.playerId) !== -1;
+                return '<div class="result-row ' + (win ? 'winner' : '') + '"><div><div style="font-size:13.5px;font-weight:700;">' + (win ? '👑 ' : '') + esc(r.avatar + ' ' + r.name) + ' <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">[' + esc(r.coords.join('・')) + ']</span></div><div style="font-size:13px;font-weight:700;color:var(--gold-bright);">' + esc(r.evaluation.detailName) + ' <span style="font-size:11px;color:var(--text-muted);">（#' + r.comboRank + '/120）</span></div></div><div class="row" style="gap:4px;">' + r.cards.map(function (c) { return '<span class="mini-card ' + (c.color === 'red' ? 'red' : 'black') + '">' + esc(c.rankLabel + c.suitSymbol) + '</span>'; }).join('') + '</div></div>';
+              }).join('') +
+              '<div class="panel" style="padding:9px 11px;background:var(--bg-felt);display:flex;align-items:center;justify-content:space-between;"><div><div style="font-size:12px;font-weight:700;color:var(--gold-bright);">😈 本局理論最強神手：' + esc(cfg.lastShowdown.optimal.evaluation.detailName) + '</div><div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">位置：' + esc(cfg.lastShowdown.optimal.coords.join(' ＋ ')) + '</div></div><div class="row" style="gap:4px;">' + cfg.lastShowdown.optimal.cards.map(function (c) { return '<span class="mini-card ' + (c.color === 'red' ? 'red' : 'black') + '">' + esc(c.rankLabel + c.suitSymbol) + '</span>'; }).join('') + '</div></div>'
+            : '') +
+          '<section class="memory-grid">' +
+            cfg.grid.map(function (card, idx) {
+              const pOrder = myPicks.indexOf(idx), picked = pOrder !== -1, tappable = cfg.phase === 'PICK' && !myLocked, showFace = cfg.phase === 'MEMORIZE' || isShowdown, avs = pickersMap[idx] || [];
+              return '<div role="button" tabindex="0" class="grid-slot ' + (tappable ? 'tappable ' : '') + (picked && !isShowdown ? 'is-picked' : '') + '" ' + (tappable ? 'data-action="' + cfg.tapAct + '" data-idx="' + idx + '"' : '') + '>' +
+                (picked && !isShowdown ? '<span class="chip-marker">' + (pOrder + 1) + '</span>' : '') +
+                (isShowdown && optSet[idx] ? '<span class="optimal-tag">神手</span>' : '') +
+                (avs.length ? '<span class="picked-avatars">' + avs.map(function (a) { return '<span class="picked-av">' + esc(a) + '</span>'; }).join('') + '</span>' : '') +
+                renderCard(showFace ? card : { hidden: true }, card.coord) +
+              '</div>';
+            }).join('') +
+          '</section>' + cfg.bottomHtml;
+      }
+
+      function render() {
+        if (state.screen === 'HOME') {
+          appEl.innerHTML = renderTopbar(false) +
+            '<section class="hero-box"><p class="eyebrow">2026 魔鬼的計謀3 · 手機多人對戰</p><h1 class="hero-title">20 秒記住 16 張暗牌，盲選 2 張湊出最強牌型</h1><p class="hero-sub">支援跨手機房號即時連線、4碼同步種子、同機雙人 180° 分割對決、多人輪流傳遞與 AI 階梯賽。</p></section>' +
+            '<section class="panel row"><div role="button" tabindex="0" class="avatar-btn" data-action="cycle-avatar">' + esc(state.profile.avatar) + '</div><div style="flex:1;min-width:0;"><label class="field-label" for="inp-name">你的參賽暱稱（點頭像可更換）</label><input id="inp-name" class="text-input" type="text" maxlength="12" value="' + esc(state.profile.name) + '" /></div></section>' +
+            '<section class="panel"><div class="mode-head"><div><h2 class="mode-title">🌐 跨手機房號即時連線 (P2P)</h2><p class="mode-desc">建立 4 碼房間透過 LINE / AirDrop 邀朋友，多支手機即時同步開牌計分！</p></div><span class="badge">即時 2–8人</span></div><button class="btn btn-gold btn-block" style="margin-bottom:8px;" data-action="p2p-create">建立跨手機連線房間</button><div class="row"><input id="inp-join" class="code-input" type="text" maxlength="4" value="' + esc(state.joinInput) + '" placeholder="輸入4碼房號" /><button class="btn btn-sec" data-action="p2p-join">加入房間</button></div></section>' +
+            '<section class="panel"><div class="mode-head"><div><h2 class="mode-title">📱 跨手機「4碼同步種子」（免網路）</h2><p class="mode-desc">多支手機輸入相同 4 碼種子，每局保證發出 100% 相同的牌局對戰</p></div><span class="badge">免網同局</span></div><div class="row"><input id="inp-seed" class="code-input" type="text" maxlength="4" value="' + esc(state.seedInput) + '" /><button class="btn btn-sec" data-action="open-seed">開啟同步碼</button></div></section>' +
+            '<section class="panel"><div class="mode-head"><div><h2 class="mode-title">⚔️ 同機多人派對 ＆ 單人試煉</h2><p class="mode-desc">一支手機雙人 180° 分割、2～8 人輪流傳遞，或單人挑戰節目末位階梯逆襲賽</p></div><span class="badge">單機 / AI</span></div><div class="row" style="margin-bottom:7px;"><button class="btn btn-sec btn-flex" data-action="setup-mode" data-mode="split_1v1">⚔️ 雙人面對面分割</button><button class="btn btn-sec btn-flex" data-action="setup-mode" data-mode="pass_play">🔄 多人傳遞</button></div><div class="row"><button class="btn btn-sec btn-flex" data-action="setup-mode" data-mode="ai_ladder">🪜 節目階梯逆襲賽</button><button class="btn btn-ghost btn-flex" data-action="setup-mode" data-mode="ai_duel">🃏 AI 單挑</button></div></section>';
+        } else if (state.screen === 'P2P_LOBBY') {
+          const P = state.p2p, shareUrl = window.location.origin + window.location.pathname + '?room=' + P.code;
+          appEl.innerHTML = renderTopbar(true, 'leave-p2p') +
+            '<section class="panel" style="text-align:center;"><span class="field-label">跨手機即時房間代碼</span><div style="font-family:var(--font-mono);font-size:34px;font-weight:800;letter-spacing:0.2em;color:var(--gold-bright);margin:4px 0 10px;">' + esc(P.code) + '</div><button class="btn btn-sec btn-block" data-action="share-room" data-url="' + esc(shareUrl) + '">📲 LINE / AirDrop 分享邀請連結</button></section>' +
+            '<section class="panel"><div class="row" style="justify-content:space-between;margin-bottom:8px;"><span class="field-label" style="margin:0;">已進房玩家（' + P.players.length + '/8）</span>' + (P.isHost && P.players.length < 8 ? '<button class="icon-btn" style="height:28px;font-size:12px;" data-action="p2p-add-bot">＋ 新增 AI</button>' : '') + '</div>' +
+            P.players.map(function (p, i) { return '<div class="row" style="justify-content:space-between;padding:8px 10px;background:var(--bg-felt);border-radius:9px;margin-bottom:6px;"><span>' + esc(p.avatar + ' ' + p.name) + '</span><span class="badge">' + (i === 0 ? '房主' : p.isBot ? 'AI' : '連線中') + '</span></div>'; }).join('') + '</section>' +
+            (P.isHost ? '<button class="btn btn-gold btn-block" data-action="p2p-start" ' + (P.players.length < 2 ? 'disabled' : '') + '>' + (P.players.length < 2 ? '等待朋友加入（或新增 AI）…' : '開始多人連線對決') + '</button>' : '<button class="btn btn-sec btn-block" disabled>等待房主開始對局…</button>');
+        } else if (state.screen === 'P2P_TABLE') {
+          const P = state.p2p, me = P.players.find(function (p) { return p.id === myId; });
+          const strip = P.players.map(function (p) {
+            const rdy = P.phase === 'MEMORIZE' ? p.ready : P.phase === 'PICK' ? p.locked : false;
+            return '<div class="mini-seat"><span class="dot ' + (rdy ? 'ready' : '') + '"></span><span>' + esc(p.avatar + ' ' + p.name) + '</span><span class="mini-seat-score">' + p.score + '/' + P.targetWins + '勝</span></div>';
+          }).join('');
+          let btm = '';
+          if (P.phase === 'MEMORIZE') btm = '<button class="btn btn-sec btn-block" data-action="p2p-ready" ' + (me && me.ready ? 'disabled' : '') + '>' + (me && me.ready ? '✓ 已記好，等待其他人…' : '⚡ 我記好了（提前蓋牌）') + '</button>';
+          else if (P.phase === 'PICK') btm = '<button class="btn btn-gold btn-block" data-action="p2p-lock" ' + (!me || me.locked || me.picks.length !== 2 ? 'disabled' : '') + '>' + (me && me.locked ? '✓ 已鎖定・等待對手開牌' : me && me.picks.length === 2 ? '確認鎖定暗牌' : '請選 2 張暗牌') + '</button>';
+          else if (P.phase === 'SHOWDOWN') btm = P.isHost ? '<button class="btn btn-gold btn-block" data-action="p2p-next">發下一局牌 →</button>' : '<button class="btn btn-sec btn-block" disabled>等待房主發下一局…</button>';
+          else if (P.phase === 'FINISHED') btm = P.isHost ? '<button class="btn btn-gold btn-block" data-action="p2p-start">再戰一場</button>' : '<button class="btn btn-sec btn-block" disabled>等待房主開新場…</button>';
+          appEl.innerHTML = renderSharedBoard({ phase: P.phase, roundNumber: P.roundNumber, grid: P.grid, community: P.community, me: me, lastShowdown: P.lastShowdown, stripHtml: strip, tapAct: 'p2p-tap', backAct: 'leave-p2p', bottomHtml: btm });
+        } else if (state.screen === 'SEED_LOBBY') {
+          const G = state.game;
+          appEl.innerHTML = renderTopbar(true) +
+            '<section class="panel" style="text-align:center;"><span class="field-label">跨手機 4 碼同步種子（請所有人輸入同一個 4 碼）</span><div style="font-family:var(--font-mono);font-size:34px;font-weight:800;letter-spacing:0.2em;color:var(--gold-bright);margin:6px 0;">' + esc(G.seedCode) + '</div><button class="icon-btn" style="margin-bottom:8px;" data-action="reroll-seed">🎲 換一組</button><p class="mode-desc">確認種子碼相同後一起按開始，每局保證發出 100% 相同牌局！</p></section>' +
+            '<section class="panel"><span class="field-label">記憶秒數</span><div class="segmented">' + [10,15,20,30].map(function (s) { return '<button class="seg-btn ' + (G.memorizeSeconds === s ? 'active' : '') + '" data-action="set-mem" data-val="' + s + '">' + s + ' 秒</button>'; }).join('') + '</div></section>' +
+            '<button class="btn btn-gold btn-block" data-action="start-local">開始同步發牌</button>';
+        } else if (state.screen === 'SETUP') {
+          const G = state.game;
+          appEl.innerHTML = renderTopbar(true) +
+            '<section class="panel"><h1 class="mode-title" style="margin-bottom:8px;">賽制設定</h1><span class="field-label">記憶秒數</span><div class="segmented" style="margin-bottom:10px;">' + [10,15,20,30].map(function (s) { return '<button class="seg-btn ' + (G.memorizeSeconds === s ? 'active' : '') + '" data-action="set-mem" data-val="' + s + '">' + s + ' 秒</button>'; }).join('') + '</div>' +
+            (G.mode === 'split_1v1' ? '<span class="field-label">防窺盲選護盾</span><div class="segmented"><button class="seg-btn ' + (G.blindShield ? 'active' : '') + '" data-action="set-shield" data-val="1">開啟防窺</button><button class="seg-btn ' + (!G.blindShield ? 'active' : '') + '" data-action="set-shield" data-val="0">顯示已選</button></div>' : '') + '</section>' +
+            '<section class="panel"><div class="row" style="justify-content:space-between;margin-bottom:8px;"><span class="field-label" style="margin:0;">參賽者（' + G.players.length + '人）</span>' + (G.mode === 'pass_play' && G.players.length < 8 ? '<button class="icon-btn" style="height:28px;font-size:12px;" data-action="add-pass">＋ 新增</button>' : '') + '</div>' +
+            G.players.map(function (p, i) { return '<div class="row" style="margin-bottom:6px;background:var(--bg-felt);padding:7px 9px;border-radius:9px;"><span>' + esc(p.avatar) + '</span>' + (p.isBot ? '<span style="font-size:13.5px;font-weight:600;flex:1;">#' + (i + 1) + ' ' + esc(p.name) + '</span>' : '<input class="text-input" style="padding:5px 8px;font-size:16px;flex:1;" data-pidx-name="' + i + '" value="' + esc(p.name) + '" />') + '</div>'; }).join('') +
+            '</section><button class="btn btn-gold btn-block" data-action="start-local">開始對局</button>';
+        } else if (state.screen === 'TABLE') {
+          const G = state.game;
+          if (G.phase === 'PRIVACY') {
+            const tp = G.players[G.turnIdx];
+            appEl.innerHTML = renderTopbar(true) + '<section class="panel" style="text-align:center;padding:24px 16px;margin-top:16px;"><div style="font-size:42px;margin-bottom:8px;">' + esc(tp.avatar) + '</div><h1 class="hero-title" style="font-size:20px;">請將手機交給「' + esc(tp.name) + '」</h1><div class="comm-row" style="margin:16px 0;">' + G.community.map(function (c) { return renderCard(c, ''); }).join('') + '</div><button class="btn btn-gold btn-block" data-action="pass-go">我是 ' + esc(tp.name) + '，開始選牌</button></section>';
+          } else {
+            const me = G.mode === 'pass_play' ? G.players[G.turnIdx] : G.players.find(function (p) { return !p.isBot; }) || G.players[0];
+            const strip = G.mode === 'seed_sync'
+              ? '<div class="mini-seat"><span>🔑 ' + esc(G.seedCode) + '</span><span class="mini-seat-score">R' + G.roundNumber + '</span></div><div class="mini-seat"><span>我方</span><span class="mini-seat-score">' + G.players[0].score + '勝</span></div><div class="mini-seat"><span>對手</span><span class="mini-seat-score">' + (G.players[0].opponentScore || 0) + '勝</span></div>'
+              : G.players.map(function (p) { return '<div class="mini-seat"><span>' + esc(p.avatar + ' ' + p.name) + '</span><span class="mini-seat-score">' + (G.format === 'ladder' ? '#' + p.ladderRank : p.score + '/' + G.targetWins + '勝') + '</span></div>'; }).join('');
+            let btm = '';
+            if (G.phase === 'MEMORIZE') btm = '<button class="btn btn-sec btn-block" data-action="local-skip">⚡ 我記好了（立即蓋牌）</button>';
+            else if (G.phase === 'PICK') btm = '<button class="btn btn-gold btn-block" data-action="local-lock" ' + (me.picks.length !== 2 ? 'disabled' : '') + '>確認鎖定暗牌（' + me.picks.length + '/2）</button>';
+            else if (G.phase === 'SHOWDOWN') {
+              btm = G.mode === 'seed_sync'
+                ? '<div class="row" style="margin-bottom:8px;"><button class="btn btn-gold btn-flex" data-action="seed-win">👑 我贏本局 → 下一局</button><button class="btn btn-sec btn-flex" data-action="seed-lose">對手贏 → 下一局</button></div><button class="btn btn-ghost btn-block" data-action="local-next">平手・直接發下一局</button>'
+                : '<button class="btn btn-gold btn-block" data-action="local-next">發下一局牌 →</button>';
+            } else if (G.phase === 'FINISHED') btm = '<button class="btn btn-gold btn-block" data-action="start-local">再戰一場</button>';
+            appEl.innerHTML = renderSharedBoard({
+              phase: G.phase, roundNumber: G.roundNumber, grid: G.grid,
+              community: G.phase === 'MEMORIZE' ? [{ hidden: true }, { hidden: true }, { hidden: true }] : G.community,
+              me: me, lastShowdown: G.lastShowdown, stripHtml: strip, tapAct: 'local-tap', backAct: 'go-home', bottomHtml: btm
+            });
+          }
+        } else if (state.screen === 'SPLIT') {
+          const G = state.game;
+          if (G.phase !== 'PICK') { state.screen = 'TABLE'; render(); state.screen = 'SPLIT'; return; }
+          const pad = function (p, pi, rot) {
+            return '<section class="split-half ' + (rot ? 'rotated' : '') + '"><div class="row" style="justify-content:space-between;"><span style="font-size:13px;font-weight:700;">' + esc(p.avatar + ' ' + p.name) + ' (' + p.score + '/' + G.targetWins + '勝)</span><span style="font-family:var(--font-mono);font-size:12px;color:var(--gold-bright);">' + (p.locked ? '✓ 已鎖定' : p.picks.length + '/2') + '</span></div><div class="split-pad">' +
+              GRID_COORDS.map(function (co, ci) { return '<div role="button" tabindex="0" class="split-cell ' + (p.picks.indexOf(ci) !== -1 && !G.blindShield ? 'lit' : '') + '" ' + (!p.locked ? 'data-action="split-tap" data-pi="' + pi + '" data-ci="' + ci + '"' : '') + '>' + co + '</div>'; }).join('') +
+              '</div><div class="row"><button class="btn btn-ghost" style="padding:8px 10px;font-size:12px;" data-action="split-clr" data-pi="' + pi + '" ' + (p.locked || !p.picks.length ? 'disabled' : '') + '>重選</button><button class="btn btn-gold btn-flex" style="padding:8px 10px;font-size:13px;" data-action="split-lck" data-pi="' + pi + '" ' + (p.locked || p.picks.length !== 2 ? 'disabled' : '') + '>' + (p.locked ? '等待對手…' : '確認鎖定暗牌') + '</button></div></section>';
+          };
+          appEl.innerHTML = '<div class="split-arena">' + pad(G.players[1], 1, true) + '<div class="split-center"><button class="icon-btn" style="height:30px;padding:0 8px;" data-action="go-home">✕</button><div class="row" style="gap:5px;">' + G.community.map(function (c) { return '<span class="mini-card ' + (c.color === 'red' ? 'red' : 'black') + '">' + esc(c.rankLabel + c.suitSymbol) + '</span>'; }).join('') + '</div><div class="timer-num" data-timer-num style="font-size:15px;">--s</div></div>' + pad(G.players[0], 0, false) + '</div>';
+        }
+        renderModal();
+      }
+
+      function renderModal() {
+        if (state.modal !== 'RULES') { modalRoot.innerHTML = ''; return; }
+        const ranks = [['1. 皇家同花順','同花色 10・J・Q・K・A'],['2. 同花順','同花色連續 5 張（含 A-2-3-4-5）'],['3. 四條','4 張同數字'],['4. 葫蘆','3 張同數字＋1 對'],['5. 同花','5 張同花色'],['6. 順子','5 張連續數字（含 A-2-3-4-5）'],['7. 三條','3 張同數字'],['8. 兩對','2 組對子'],['9. 一對','1 組對子'],['10. 高牌','比最大單張']];
+        modalRoot.innerHTML = '<div class="modal-bg" data-action="close-modal-bg"><div class="modal-card"><div class="row" style="justify-content:space-between;margin-bottom:10px;"><strong style="font-size:16px;">《魔鬼的計謀3》記憶撲克規則</strong><button class="icon-btn" data-action="close-modal">關閉</button></div><p class="mode-desc" style="margin-bottom:10px;">• 16 張牌亮 20 秒後蓋上並翻開 3 張公牌，憑記憶挑 2 張湊最強五張牌。<br/>• 同牌型只比數字與踢腳牌、<b>不比花色</b>；完全同點數平手重賽！</p>' +
+          ranks.map(function (r) { return '<div class="row" style="justify-content:space-between;padding:6px 9px;background:var(--bg-felt);border-radius:7px;margin-bottom:4px;font-size:12px;"><strong style="color:var(--gold-bright);">' + r[0] + '</strong><span style="color:var(--text-secondary);">' + r[1] + '</span></div>'; }).join('') + '</div></div>';
+      }
+
+      document.addEventListener('input', function (e) {
+        const t = e.target;
+        if (t.id === 'inp-name') { state.profile.name = t.value.trim().slice(0, 12) || '參賽者'; safeStore.set('dmp_name', state.profile.name); }
+        else if (t.id === 'inp-join') { state.joinInput = t.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); t.value = state.joinInput; }
+        else if (t.id === 'inp-seed') { state.seedInput = t.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4); t.value = state.seedInput; }
+        else if (t.hasAttribute('data-pidx-name')) { const i = Number(t.getAttribute('data-pidx-name')); if (state.game.players[i]) state.game.players[i].name = t.value.slice(0, 12); }
+      });
+
+      document.addEventListener('click', function (e) {
+        const el = e.target.closest('[data-action]');
+        if (!el) return;
+        const act = el.getAttribute('data-action'), G = state.game, P = state.p2p;
+
+        if (act === 'toggle-mute') { showToast(SoundFX.toggleMute() ? '已靜音' : '已開啟音效'); render(); }
+        else if (act === 'open-rules') { state.modal = 'RULES'; renderModal(); }
+        else if (act === 'close-modal' || (act === 'close-modal-bg' && e.target === el)) { state.modal = null; renderModal(); }
+        else if (act === 'cycle-avatar') { state.profile.avatar = AVATARS[(AVATARS.indexOf(state.profile.avatar) + 1) % AVATARS.length]; safeStore.set('dmp_avatar', state.profile.avatar); SoundFX.chip(1); render(); }
+        else if (act === 'go-home') { clearTimeout(G.timerId); state.screen = 'HOME'; render(); }
+        else if (act === 'leave-p2p') { cleanupP2P(); state.screen = 'HOME'; render(); }
+        else if (act === 'p2p-create') { createP2PRoom(); }
+        else if (act === 'p2p-join') { if (state.joinInput.length < 4) showToast('請輸入 4 碼房號'); else joinP2PRoom(state.joinInput); }
+        else if (act === 'share-room') {
+          const url = el.getAttribute('data-url');
+          if (navigator.share) navigator.share({ title: '記憶撲克對戰邀請', text: '輸入房號 ' + P.code + ' 跟我對決《魔鬼的計謀3》記憶撲克！', url: url }).catch(function () {});
+          else if (navigator.clipboard) navigator.clipboard.writeText(url).then(function () { showToast('已複製房間邀請網址！'); });
+        }
+        else if (act === 'p2p-add-bot') {
+          P.players.push({ id: 'bot_' + Date.now(), name: '張東民 AI', avatar: '🦅', isBot: true, score: 0, ready: true, picks: [], locked: false });
+          broadcastP2P();
+        }
+        else if (act === 'p2p-start') { P.players.forEach(function (p) { p.score = 0; }); P.roundNumber = 0; hostStartRound(); }
+        else if (act === 'p2p-ready') {
+          if (P.isHost) { P.players[0].ready = true; if (P.players.every(function (x) { return x.isBot || x.ready; })) hostEnterPick(); else broadcastP2P(); }
+          else if (guestConn) guestConn.send({ type: 'READY', id: myId });
+        }
+        else if (act === 'p2p-tap') {
+          const idx = Number(el.getAttribute('data-idx')), me = P.players.find(function (p) { return p.id === myId; });
+          if (!me || me.locked) return;
+          const pos = me.picks.indexOf(idx);
+          if (pos !== -1) me.picks.splice(pos, 1); else if (me.picks.length < 2) me.picks.push(idx); else me.picks[1] = idx;
+          SoundFX.chip(me.picks.length || 1);
+          if (P.isHost) broadcastP2P(); else { render(); if (guestConn) guestConn.send({ type: 'PICK', id: myId, picks: me.picks, lock: false }); }
+        }
+        else if (act === 'p2p-lock') {
+          const me = P.players.find(function (p) { return p.id === myId; });
+          if (!me || me.picks.length !== 2) return;
+          SoundFX.lock();
+          if (P.isHost) { me.locked = true; if (P.players.every(function (x) { return x.locked; })) hostFinalizeShowdown(); else broadcastP2P(); }
+          else if (guestConn) { me.locked = true; render(); guestConn.send({ type: 'PICK', id: myId, picks: me.picks, lock: true }); }
+        }
+        else if (act === 'p2p-next') { hostStartRound(); }
+        else if (act === 'open-seed') { openSetup('seed_sync'); }
+        else if (act === 'reroll-seed') { state.seedInput = randomCode(); G.seedCode = state.seedInput; render(); }
+        else if (act === 'setup-mode') { openSetup(el.getAttribute('data-mode')); }
+        else if (act === 'set-mem') { G.memorizeSeconds = Number(el.getAttribute('data-val')); render(); }
+        else if (act === 'set-shield') { G.blindShield = el.getAttribute('data-val') === '1'; render(); }
+        else if (act === 'add-pass') { const n = G.players.length + 1; G.players.push({ id: 'p' + Date.now(), name: '玩家 ' + n, avatar: AVATARS[n % AVATARS.length], isBot: false, score: 0, picks: [], locked: false }); render(); }
+        else if (act === 'start-local') { startLocalMatch(); }
+        else if (act === 'local-skip') { enterLocalPick(); }
+        else if (act === 'pass-go') { G.phase = 'PICK'; G.phaseEndsAt = Date.now() + G.pickSeconds * 1000; render(); clearTimeout(G.timerId); G.timerId = setTimeout(function () { const b = document.querySelector('[data-action="local-lock"]'); if (b) b.click(); }, G.pickSeconds * 1000); }
+        else if (act === 'local-tap') {
+          const idx = Number(el.getAttribute('data-idx'));
+          const me = G.mode === 'pass_play' ? G.players[G.turnIdx] : G.players.find(function (p) { return !p.isBot; }) || G.players[0];
+          const pos = me.picks.indexOf(idx);
+          if (pos !== -1) me.picks.splice(pos, 1); else if (me.picks.length < 2) me.picks.push(idx); else me.picks[1] = idx;
+          SoundFX.chip(me.picks.length || 1); render();
+        }
+        else if (act === 'local-lock') {
+          SoundFX.lock();
+          if (G.mode === 'pass_play') {
+            G.players[G.turnIdx].locked = true;
+            if (G.turnIdx + 1 < G.players.length) { G.turnIdx += 1; G.phase = 'PRIVACY'; clearTimeout(G.timerId); render(); }
+            else finalizeLocalShowdown();
+          } else finalizeLocalShowdown();
+        }
+        else if (act === 'local-next') { startLocalRound(); }
+        else if (act === 'seed-win') { G.players[0].score += 1; startLocalRound(); }
+        else if (act === 'seed-lose') { G.players[0].opponentScore = (G.players[0].opponentScore || 0) + 1; startLocalRound(); }
+        else if (act === 'split-tap') {
+          const p = G.players[Number(el.getAttribute('data-pi'))], ci = Number(el.getAttribute('data-ci'));
+          const pos = p.picks.indexOf(ci);
+          if (pos !== -1) p.picks.splice(pos, 1); else if (p.picks.length < 2) p.picks.push(ci);
+          SoundFX.chip(1); render();
+        }
+        else if (act === 'split-clr') { G.players[Number(el.getAttribute('data-pi'))].picks = []; render(); }
+        else if (act === 'split-lck') {
+          const p = G.players[Number(el.getAttribute('data-pi'))]; p.locked = true; SoundFX.lock();
+          if (G.players.every(function (x) { return x.locked; })) { state.screen = 'TABLE'; finalizeLocalShowdown(); } else render();
+        }
+      });
+
+      const qRoom = (new URLSearchParams(window.location.search).get('room') || '').toUpperCase().trim();
+      render();
+      if (qRoom.length === 4) {
+        state.joinInput = qRoom;
+        setTimeout(function () { joinP2PRoom(qRoom); }, 600);
+      }
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('./sw.js').catch(function () {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

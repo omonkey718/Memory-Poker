@@ -1,0 +1,28 @@
+{
+  "id": "./",
+  "name": "記憶撲克 Memory Poker｜魔鬼的計謀3",
+  "short_name": "記憶撲克",
+  "description": "2026《魔鬼的計謀3》記憶撲克多人對戰 App：支援跨手機 P2P 房號即時連線、4碼免網同步種子、雙人面對面分割與 AI 階梯逆襲賽。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0f13",
+  "theme_color": "#0d0f13",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
