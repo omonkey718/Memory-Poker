@@ -128,10 +128,17 @@
     .comm-well { background: var(--bg-felt); border: 1px solid var(--hairline); border-radius: 13px; padding: 8px 11px; margin-bottom: 9px; }
     .comm-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 6px; font-size: 11.5px; }
     .comm-row { display: flex; justify-content: center; gap: 10px; }
-    .pcard { position: relative; width: 60px; height: 80px; border-radius: 9px; }
+    .pcard { position: relative; width: 60px; height: 80px; border-radius: 9px; overflow: hidden; }
     .pcard.face-up {
       background: linear-gradient(165deg, var(--card-ivory) 0%, var(--card-ivory-shade) 100%);
-      box-shadow: 0 4px 10px rgba(0,0,0,0.42); display: flex; flex-direction: column; justify-content: space-between; padding: 5px 6px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.42); display: flex; flex-direction: column; justify-content: space-between; padding: 4px 5px;
+    }
+    .pcard.face-up.is-court {
+      background: linear-gradient(165deg, #fbf8f1 0%, #eadfc9 100%);
+    }
+    .pcard.face-up.is-court::before {
+      content: ""; position: absolute; inset: 3px; border-radius: 6px;
+      border: 1px solid rgba(212,168,83,0.48); pointer-events: none; z-index: 1;
     }
     .pcard.face-down {
       background: radial-gradient(circle at 50% 50%, rgba(212,168,83,0.14), transparent 68%), var(--surface-2);
@@ -139,17 +146,27 @@
     }
     .pcard.suit-red { color: var(--suit-red); }
     .pcard.suit-black { color: var(--suit-black); }
-    .pcard-corner { display: flex; align-items: baseline; gap: 1px; line-height: 1; }
+    .pcard-corner { position: relative; z-index: 2; display: flex; align-items: baseline; gap: 1px; line-height: 1; }
     .pcard-rank { font-family: var(--font-mono); font-size: 15px; font-weight: 800; letter-spacing: -0.04em; }
     .pcard-suit-sm { font-size: 11px; }
     .pcard-center { font-size: 24px; line-height: 1; align-self: center; margin-bottom: 6px; }
-    .pcard-coord { position: absolute; bottom: 3px; right: 5px; font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; opacity: 0.5; }
+    .pcard-portrait {
+      position: relative; z-index: 2; width: 49px; height: 57px;
+      align-self: center; margin: auto 0 0; display: block; flex-shrink: 0;
+    }
+    .pcard-coord { position: absolute; bottom: 3px; right: 5px; z-index: 3; font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; opacity: 0.55; }
     .pcard.face-up .pcard-coord { color: #333; }
+    .pcard.face-up.is-court .pcard-coord {
+      background: rgba(248,244,236,0.88); padding: 0 3px; border-radius: 3px; opacity: 0.85;
+    }
     .pcard.face-down .pcard-coord { color: var(--text-secondary); opacity: 0.68; }
     .back-diamond { width: 18px; height: 18px; transform: rotate(45deg); border: 1.5px solid rgba(212,168,83,0.42); }
     .memory-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-bottom: 11px; }
     .grid-slot { position: relative; height: 82px; border-radius: 9px; }
-    @media (min-width: 390px) { .grid-slot { height: 90px; } }
+    @media (min-width: 390px) {
+      .grid-slot { height: 90px; }
+      .grid-slot .pcard-portrait { width: 56px; height: 64px; }
+    }
     .grid-slot .pcard { width: 100%; height: 100%; }
     .grid-slot.tappable:active .pcard { transform: scale(0.95); }
     .grid-slot.is-picked .pcard {
@@ -737,9 +754,127 @@
         SoundFX.win(); render();
       }
 
+      function renderCourtPortrait(c) {
+        const isRed = c.color === 'red';
+        const pri = isRed ? '#bf222c' : '#1b2230';
+        const sec = isRed ? '#89151d' : '#313c52';
+        const ink = '#181c24';
+        const gold = '#d4a853';
+        const goldHi = '#f2d994';
+        const skin = '#fcefd9';
+        const hair = isRed ? '#7a3b1e' : '#2c3240';
+        const suit = esc(c.suitSymbol);
+
+        if (c.rank === 11) {
+          // J: 皇家士兵 (Soldier / Royal Halberdier)
+          return '<svg class="pcard-portrait" viewBox="0 0 64 72" aria-hidden="true">' +
+            // Halberd weapon (戰戟)
+            '<line x1="53" y1="9" x2="53" y2="69" stroke="' + gold + '" stroke-width="2.4" stroke-linecap="round"/>' +
+            '<path d="M53 3 L56 12 L50 12 Z" fill="#cfd6e2" stroke="' + ink + '" stroke-width="1"/>' +
+            '<path d="M53 13 C62 14 63 26 53 29 Z" fill="#cfd6e2" stroke="' + ink + '" stroke-width="1.1"/>' +
+            '<path d="M53 16 L47 20 L53 23 Z" fill="' + pri + '"/>' +
+            // Feather plume (頭盔羽飾)
+            '<path d="M20 16 C10 9 7 18 15 23 C11 22 10 26 17 26 Z" fill="' + pri + '" stroke="' + ink + '" stroke-width="1"/>' +
+            // Armored shoulders & tunic (肩甲與戰袍)
+            '<path d="M7 70 C8 52 16 46 29 46 C42 46 49 52 50 70 Z" fill="' + pri + '" stroke="' + ink + '" stroke-width="1.3"/>' +
+            '<path d="M7 56 C10 48 17 46 22 49 L18 58 Z" fill="#cfd6e2" stroke="' + ink + '" stroke-width="1.1"/>' +
+            '<path d="M50 56 C47 48 40 46 35 49 L39 58 Z" fill="#cfd6e2" stroke="' + ink + '" stroke-width="1.1"/>' +
+            // Gold sash & shield badge
+            '<path d="M17 48 L39 70 L44 70 L22 47 Z" fill="' + gold + '" opacity="0.92"/>' +
+            '<path d="M22 46 L29 53 L36 46" fill="none" stroke="' + goldHi + '" stroke-width="2"/>' +
+            '<circle cx="29" cy="60" r="6.8" fill="#fbf7ee" stroke="' + gold + '" stroke-width="1.4"/>' +
+            '<text x="29" y="63.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="' + pri + '">' + suit + '</text>' +
+            // Neck & Soldier Face
+            '<rect x="25" y="41" width="8" height="6" rx="2" fill="' + skin + '"/>' +
+            '<path d="M19 25 C19 37 22 43 29 43 C36 43 39 37 39 25 Z" fill="' + skin + '" stroke="' + ink + '" stroke-width="1.2"/>' +
+            // Soldier Helmet (士兵鐵盔與護頰)
+            '<path d="M17 25 C17 12 41 12 41 25 Z" fill="#cfd6e2" stroke="' + ink + '" stroke-width="1.3"/>' +
+            '<path d="M29 12 L29 24" stroke="' + gold + '" stroke-width="2"/>' +
+            '<path d="M14 25 Q29 21 44 25 L43 28 Q29 24.5 15 28 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="1.1"/>' +
+            '<path d="M18.5 27 L19.5 36 L22 34 L21 27 Z" fill="#b8c2d1" stroke="' + ink + '" stroke-width="0.9"/>' +
+            '<path d="M39.5 27 L38.5 36 L36 34 L37 27 Z" fill="#b8c2d1" stroke="' + ink + '" stroke-width="0.9"/>' +
+            // Eyes, brows & expression
+            '<path d="M23 30 L27 30.6 M35 30 L31 30.6" stroke="' + ink + '" stroke-width="1.3" stroke-linecap="round"/>' +
+            '<circle cx="25" cy="32.8" r="1.25" fill="' + ink + '"/>' +
+            '<circle cx="33" cy="32.8" r="1.25" fill="' + ink + '"/>' +
+            '<path d="M26.5 38.2 Q29 39.5 31.5 38.2" fill="none" stroke="' + ink + '" stroke-width="1.2" stroke-linecap="round"/>' +
+          '</svg>';
+        }
+
+        if (c.rank === 12) {
+          // Q: 皇后 (Queen)
+          return '<svg class="pcard-portrait" viewBox="0 0 64 72" aria-hidden="true">' +
+            // Royal Veil & Flowing Hair (皇室頭紗與長髮)
+            '<path d="M16 21 C9 30 10 45 15 52 L45 52 C50 45 51 30 44 21 Z" fill="' + hair + '" stroke="' + ink + '" stroke-width="1.1"/>' +
+            // Rose Scepter (皇家玫瑰權杖)
+            '<line x1="53" y1="25" x2="51" y2="69" stroke="#2f7d4e" stroke-width="2.2" stroke-linecap="round"/>' +
+            '<path d="M52 38 Q58 35 56 41 Q53 42 52 38 Z" fill="#34a36f"/>' +
+            '<circle cx="53" cy="20" r="5.8" fill="#ce313b" stroke="' + ink + '" stroke-width="1.1"/>' +
+            '<path d="M50 18 Q53 15 56 18 Q55 22 53 22 Q51 22 50 18 Z" fill="' + goldHi + '"/>' +
+            // Royal Gown (皇后禮服與金領)
+            '<path d="M7 70 C9 52 17 46 30 46 C43 46 50 52 52 70 Z" fill="' + pri + '" stroke="' + ink + '" stroke-width="1.3"/>' +
+            '<path d="M18 47 L30 59 L42 47 L38 46 L30 54 L22 46 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="0.9"/>' +
+            '<circle cx="30" cy="63" r="6.2" fill="#fbf7ee" stroke="' + gold + '" stroke-width="1.3"/>' +
+            '<text x="30" y="66.6" text-anchor="middle" font-size="10" font-weight="800" fill="' + pri + '">' + suit + '</text>' +
+            // Neck, pearl necklace & Queen Face
+            '<rect x="26" y="40" width="8" height="7" rx="2" fill="' + skin + '"/>' +
+            '<path d="M24 45 Q30 49 36 45" fill="none" stroke="' + goldHi + '" stroke-width="1.8" stroke-dasharray="2 1.5"/>' +
+            '<path d="M20 23 C20 35 23 42 30 42 C37 42 40 35 40 23 Z" fill="' + skin + '" stroke="' + ink + '" stroke-width="1.2"/>' +
+            // Hair bangs & Pearl Earrings
+            '<path d="M20 25 Q25 21 30 24 Q35 21 40 25 L40 22 L20 22 Z" fill="' + hair + '"/>' +
+            '<circle cx="19" cy="34" r="1.7" fill="' + goldHi + '" stroke="' + ink + '" stroke-width="0.7"/>' +
+            '<circle cx="41" cy="34" r="1.7" fill="' + goldHi + '" stroke="' + ink + '" stroke-width="0.7"/>' +
+            // Queen Tiara / Crown (五尖珍珠皇冠)
+            '<path d="M18 22 L19.5 11 L25 18 L30 7.5 L35 18 L40.5 11 L42 22 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+            '<circle cx="30" cy="6.8" r="1.8" fill="' + pri + '" stroke="' + ink + '" stroke-width="0.7"/>' +
+            '<circle cx="19.5" cy="10.5" r="1.4" fill="' + goldHi + '"/>' +
+            '<circle cx="40.5" cy="10.5" r="1.4" fill="' + goldHi + '"/>' +
+            '<rect x="18" y="20.5" width="24" height="3" rx="1" fill="' + goldHi + '" stroke="' + ink + '" stroke-width="0.9"/>' +
+            // Graceful eyes & crimson lips
+            '<path d="M23.5 28.8 Q25.8 27.5 28 28.8 M32 28.8 Q34.2 27.5 36.5 28.8" fill="none" stroke="' + ink + '" stroke-width="1.1" stroke-linecap="round"/>' +
+            '<circle cx="25.8" cy="31.2" r="1.25" fill="' + ink + '"/>' +
+            '<circle cx="34.2" cy="31.2" r="1.25" fill="' + ink + '"/>' +
+            '<path d="M27.5 37 Q30 39 32.5 37 Q30 36.2 27.5 37 Z" fill="#ce313b"/>' +
+          '</svg>';
+        }
+
+        // K: 國王 (King)
+        return '<svg class="pcard-portrait" viewBox="0 0 64 72" aria-hidden="true">' +
+          // Sovereign Broadsword (國王聖劍)
+          '<path d="M52 4 L54.5 9 L54.5 35 L52 35 L49.5 35 L49.5 9 Z" fill="#d5dce7" stroke="' + ink + '" stroke-width="1.1"/>' +
+          '<rect x="46" y="34" width="12" height="3.2" rx="1.4" fill="' + gold + '" stroke="' + ink + '" stroke-width="1"/>' +
+          '<rect x="50.5" y="37" width="3" height="8" fill="' + sec + '" stroke="' + ink + '" stroke-width="0.9"/>' +
+          '<circle cx="52" cy="46.5" r="2.3" fill="' + gold + '" stroke="' + ink + '" stroke-width="0.9"/>' +
+          // Imperial Mantle & Ermine Collar (帝王披風與白鼬毛領)
+          '<path d="M5 70 C7 50 16 45 29 45 C42 45 51 50 53 70 Z" fill="' + pri + '" stroke="' + ink + '" stroke-width="1.3"/>' +
+          '<path d="M12 48 C16 56 42 56 46 48 C41 45 17 45 12 48 Z" fill="#fbf7ee" stroke="' + ink + '" stroke-width="1.1"/>' +
+          '<circle cx="18" cy="50.5" r="1" fill="' + ink + '"/><circle cx="24" cy="52" r="1" fill="' + ink + '"/><circle cx="34" cy="52" r="1" fill="' + ink + '"/><circle cx="40" cy="50.5" r="1" fill="' + ink + '"/>' +
+          '<path d="M23 53 L23 70 M35 53 L35 70" stroke="' + gold + '" stroke-width="2.2"/>' +
+          '<circle cx="29" cy="62" r="6.6" fill="#fbf7ee" stroke="' + gold + '" stroke-width="1.5"/>' +
+          '<text x="29" y="65.8" text-anchor="middle" font-size="10.5" font-weight="800" fill="' + pri + '">' + suit + '</text>' +
+          // King Side Hair, Face & Sculpted Royal Beard (國王絡腮鬍與威嚴五官)
+          '<path d="M16 23 C14 31 15 39 19 42 L39 42 C43 39 44 31 42 23 Z" fill="' + hair + '" stroke="' + ink + '" stroke-width="1"/>' +
+          '<path d="M19 23 C19 36 22 44 29 44 C36 44 39 36 39 23 Z" fill="' + skin + '" stroke="' + ink + '" stroke-width="1.2"/>' +
+          // Full Royal Beard & Mustache
+          '<path d="M19.2 34.5 C19.5 44.5 24 48.5 29 48.5 C34 48.5 38.5 44.5 38.8 34.5 C36 36.5 33 37 29 37 C25 37 22 36.5 19.2 34.5 Z" fill="' + hair + '" stroke="' + ink + '" stroke-width="1.1"/>' +
+          '<path d="M23 36.2 Q26 34.2 29 36.2 Q32 34.2 35 36.2 Q32 38.2 29 37.2 Q26 38.2 23 36.2 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="0.7"/>' +
+          // Eyes & Strong Brows
+          '<path d="M22.5 28.5 L27 29.2 M35.5 28.5 L31 29.2" stroke="' + ink + '" stroke-width="1.5" stroke-linecap="round"/>' +
+          '<circle cx="25" cy="31.3" r="1.3" fill="' + ink + '"/>' +
+          '<circle cx="33" cy="31.3" r="1.3" fill="' + ink + '"/>' +
+          // Imperial Sovereign Crown (帝王皇冠＋十字寶球)
+          '<path d="M16 22 L15 9.5 L22.5 16 L29 7.5 L35.5 16 L43 9.5 L42 22 Z" fill="' + gold + '" stroke="' + ink + '" stroke-width="1.2" stroke-linejoin="round"/>' +
+          '<path d="M29 3.2 L29 7.5 M27 5.2 L31 5.2" stroke="' + gold + '" stroke-width="1.8" stroke-linecap="round"/>' +
+          '<rect x="16" y="20" width="26" height="3.8" rx="1.2" fill="' + goldHi + '" stroke="' + ink + '" stroke-width="1"/>' +
+          '<circle cx="22" cy="21.9" r="1.2" fill="' + pri + '"/><circle cx="29" cy="21.9" r="1.4" fill="' + pri + '"/><circle cx="36" cy="21.9" r="1.2" fill="' + pri + '"/>' +
+        '</svg>';
+      }
+
       function renderCard(c, coord) {
         if (!c || c.hidden) return '<div class="pcard face-down"><div class="back-diamond"></div>' + (coord ? '<span class="pcard-coord">' + esc(coord) + '</span>' : '') + '</div>';
-        return '<div class="pcard face-up ' + (c.color === 'red' ? 'suit-red' : 'suit-black') + '"><div class="pcard-corner"><span class="pcard-rank">' + esc(c.rankLabel) + '</span><span class="pcard-suit-sm">' + esc(c.suitSymbol) + '</span></div><div class="pcard-center">' + esc(c.suitSymbol) + '</div>' + (coord ? '<span class="pcard-coord">' + esc(coord) + '</span>' : '') + '</div>';
+        const isCourt = c.rank >= 11 && c.rank <= 13;
+        const body = isCourt ? renderCourtPortrait(c) : '<div class="pcard-center">' + esc(c.suitSymbol) + '</div>';
+        return '<div class="pcard face-up ' + (isCourt ? 'is-court ' : '') + (c.color === 'red' ? 'suit-red' : 'suit-black') + '"><div class="pcard-corner"><span class="pcard-rank">' + esc(c.rankLabel) + '</span><span class="pcard-suit-sm">' + esc(c.suitSymbol) + '</span></div>' + body + (coord ? '<span class="pcard-coord">' + esc(coord) + '</span>' : '') + '</div>';
       }
 
       function renderTopbar(showBack, backAct) {
